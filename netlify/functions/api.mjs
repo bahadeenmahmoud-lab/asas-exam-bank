@@ -17,7 +17,8 @@ const DEMO_OTP = "123456";
 // مزوّد الرسائل: جورمول (JorMall). يتفعّل تلقائياً عند ضبط JORMALL_ACCNAME و JORMALL_ACCPASS و JORMALL_SENDERID في Netlify.
 // بوابة رسائل التحقق (OTP) الرسمية من جورمول
 const JORMALL_URL = "https://www.josms.net/SMSServices/Clients/Prof/SingleSMS/SMSService.asmx/SendSMS";
-const jormallConfigured = () => Boolean(env("JORMALL_ACCNAME") && env("JORMALL_ACCPASS") && env("JORMALL_SENDERID"));
+// مؤقتاً موقوف: بوابة جورمول ما بتقبل اتصال من خارج الأردن. بعد ما يفتحوها ضيف بـ Netlify المتغيّر SMS_LIVE بقيمة true
+const jormallConfigured = () => env("SMS_LIVE") === "true" && Boolean(env("JORMALL_ACCNAME") && env("JORMALL_ACCPASS") && env("JORMALL_SENDERID"));
 const smsConfigured = () => jormallConfigured() || Boolean(env("SMS_WEBHOOK_URL") && env("SMS_WEBHOOK_TOKEN"));
 async function sendSms(phone, message) {
 try {
