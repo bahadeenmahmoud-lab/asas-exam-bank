@@ -23,10 +23,18 @@ async function sendSms(phone, message) {
 try {
 if (jormallConfigured()) {
 const form = new URLSearchParams({ senderid: env("JORMALL_SENDERID"), accname: env("JORMALL_ACCNAME"), accpass: env("JORMALL_ACCPASS"), numbers: `962${phone}`, msg: message, id: `${Date.now()}${randomInt(100, 1000)}` });
-const r = await fetch(`${JORMALL_URL}${String.fromCharCode(63)}${form.toString()}`, { method: "GET" });
+// نجرّب أكثر من عنوان لجورمول، وننتقل للتالي إذا ما قدرنا نتصل خلال 6 ثواني
+const q = String.fromCharCode(63) + form.toString();
+const urls = [JORMALL_URL, "https://josmsservice.com/SMSServices/Clients/Prof/SingleSMS/SMSService.asmx/SendSMS", "http://www.josms.net/SMSServices/Clients/Prof/SingleSMS/SMSService.asmx/SendSMS"];
+for (const u of urls) {
+try {
+const r = await fetch(u + q, { method: "GET", signal: AbortSignal.timeout(6000) });
 const text = await r.text().catch(() => "");
-if (r.ok && /MsgID/i.test(text)) return true;
-console.error("JorMall SMS failed", r.status, text.replace(/<[^>]*>/g, " ").trim().slice(0, 200));
+if (r.ok && /MsgID/i.test(text)) { console.log("JorMall SMS sent via", new URL(u).host); return true; }
+console.error("JorMall SMS failed", new URL(u).host, r.status, text.replace(/<[^>]*>/g, " ").trim().slice(0, 200));
+return false;
+} catch (error) { console.error("JorMall unreachable", new URL(u).host, error?.cause?.code || error?.name || String(error)); }
+}
 return false;
 }
 const r = await fetch(env("SMS_WEBHOOK_URL"), { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env("SMS_WEBHOOK_TOKEN")}` }, body: JSON.stringify({ to: `+962${phone}`, message }) });
