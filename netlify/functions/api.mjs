@@ -15,14 +15,15 @@ const isLocalOtpDemo = () => env("NETLIFY_DEV") === "true" && env("CONTEXT") ===
 // Setting SMS_WEBHOOK_URL and SMS_WEBHOOK_TOKEN switches to real random codes automatically.
 const DEMO_OTP = "123456";
 // مزوّد الرسائل: جورمول (JorMall). يتفعّل تلقائياً عند ضبط JORMALL_ACCNAME و JORMALL_ACCPASS و JORMALL_SENDERID في Netlify.
-const JORMALL_URL = "https://josmsservice.com/SMSServices/Clients/Prof/H_SingleSMS_General/SMSService.asmx/SendSMS";
+// بوابة رسائل التحقق (OTP) الرسمية من جورمول
+const JORMALL_URL = "https://www.josms.net/SMSServices/Clients/Prof/SingleSMS/SMSService.asmx/SendSMS";
 const jormallConfigured = () => Boolean(env("JORMALL_ACCNAME") && env("JORMALL_ACCPASS") && env("JORMALL_SENDERID"));
 const smsConfigured = () => jormallConfigured() || Boolean(env("SMS_WEBHOOK_URL") && env("SMS_WEBHOOK_TOKEN"));
 async function sendSms(phone, message) {
 try {
 if (jormallConfigured()) {
 const form = new URLSearchParams({ senderid: env("JORMALL_SENDERID"), accname: env("JORMALL_ACCNAME"), accpass: env("JORMALL_ACCPASS"), numbers: `962${phone}`, msg: message, id: `${Date.now()}${randomInt(100, 1000)}` });
-const r = await fetch(JORMALL_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form });
+const r = await fetch(`${JORMALL_URL}${String.fromCharCode(63)}${form.toString()}`, { method: "GET" });
 const text = await r.text().catch(() => "");
 if (r.ok && /MsgID/i.test(text)) return true;
 console.error("JorMall SMS failed", r.status, text.replace(/<[^>]*>/g, " ").trim().slice(0, 200));
