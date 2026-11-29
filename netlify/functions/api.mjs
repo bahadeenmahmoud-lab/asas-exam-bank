@@ -14,7 +14,27 @@ const isLocalOtpDemo = () => env("NETLIFY_DEV") === "true" && env("CONTEXT") ===
 // Until an SMS provider is configured, every student uses the fixed code 123456.
 // Setting SMS_WEBHOOK_URL and SMS_WEBHOOK_TOKEN switches to real random codes automatically.
 const DEMO_OTP = "123456";
-const smsConfigured = () => Boolean(env("SMS_WEBHOOK_URL") && env("SMS_WEBHOOK_TOKEN"));
+// مزوّد الرسائل: جورمول (JorMall). يتفعّل تلقائياً عند ضبط JORMALL_ACCNAME و JORMALL_ACCPASS و JORMALL_SENDERID في Netlify.
+const JORMALL_URL = "https://josmsservice.com/SMSServices/Clients/Prof/H_SingleSMS_General/SMSService.asmx/SendSMS";
+const jormallConfigured = () => Boolean(env("JORMALL_ACCNAME") && env("JORMALL_ACCPASS") && env("JORMALL_SENDERID"));
+const smsConfigured = () => jormallConfigured() || Boolean(env("SMS_WEBHOOK_URL") && env("SMS_WEBHOOK_TOKEN"));
+async function sendSms(phone, message) {
+try {
+if (jormallConfigured()) {
+const form = new URLSearchParams({ senderid: env("JORMALL_SENDERID"), accname: env("JORMALL_ACCNAME"), accpass: env("JORMALL_ACCPASS"), numbers: `962${phone}`, msg: message, id: `${Date.now()}${randomInt(100, 1000)}` });
+const r = await fetch(JORMALL_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form });
+const text = await r.text().catch(() => "");
+if (r.ok && /MsgID/i.test(text)) return true;
+console.error("JorMall SMS failed", r.status, text.replace(/<[^>]*>/g, " ").trim().slice(0, 200));
+return false;
+}
+const r = await fetch(env("SMS_WEBHOOK_URL"), { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env("SMS_WEBHOOK_TOKEN")}` }, body: JSON.stringify({ to: `+962${phone}`, message }) });
+return r.ok;
+} catch (error) {
+console.error("SMS send error", error);
+return false;
+}
+}
 const otpDemoMode = () => isLocalOtpDemo() || !smsConfigured();
 const otpSalt = () => env("OTP_SECRET") || (otpDemoMode() ? "temporary-demo-mode" : "");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -191,8 +211,6 @@ const ip = clientIp(req);
 if (await overLimit(`otp-ip:${ip}`, intEnv("OTP_MAX_PER_IP_HOUR", 20), 3600)) return tooMany();
 if (await overLimit(`otp-phone:${phone}`, intEnv("OTP_MAX_PER_PHONE_DAY", 5), 86400)) return tooMany("وصلت للحد اليومي لرسائل التحقق لهذا الرقم. حاول بكرا.");
 if (await overLimit("otp-global", intEnv("OTP_MAX_GLOBAL_HOUR", 300), 3600)) return fail("الخدمة مضغوطة حالياً. حاول بعد شوي.", 503);
-const smsUrl = env("SMS_WEBHOOK_URL");
-const smsToken = env("SMS_WEBHOOK_TOKEN");
 const localDemo = otpDemoMode();
 const code = localDemo ? DEMO_OTP : String(randomInt(100000, 1000000));
 const salt = otpSalt();
@@ -202,8 +220,7 @@ await db.sql`INSERT INTO verification_codes (teacher_slug, phone, code_hash, exp
 VALUES (${teacherSlug}, ${phone}, ${codeHash}, NOW() + (${OTP_MINUTES} * INTERVAL '1 minute'), 0)
 ON CONFLICT (teacher_slug, phone) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()`;
 if (localDemo) return json({ ok: true, demo: true, message: `رمز التفعيل المؤقت: ${DEMO_OTP}` });
-const sms = await fetch(smsUrl, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${smsToken}` }, body: JSON.stringify({ to: `+962${phone}`, message: `رمز التحقق لبنك الأسئلة الأردني: ${code}. صالح لمدة 5 دقائق. لا تعطِ الرمز لأي شخص.` }) });
-if (!sms.ok) return fail("تعذر إرسال رمز التحقق حالياً.", 502);
+if (!(await sendSms(phone, `رمز التحقق لبنك الأسئلة: ${code} - لا تعطه لأحد.`))) return fail("تعذر إرسال رمز التحقق حالياً. حاول بعد شوي.", 502);
 return json({ ok: true, message: "تم إرسال رمز التحقق." });
 }
 
