@@ -451,7 +451,26 @@ if (await overLimit(`attempt:${student.id}`, intEnv("ATTEMPT_MAX_PER_STUDENT_HOU
       return json({ students });
     }
 
-    // حذف طالب ونتائجه نهائياً (ومعه الحساب إذا ما ضل عليه طلاب)
+    // تعديل حساب طالب: الاسم والصف، وكلمة سر جديدة للحساب (اختياري)
+if (req.method === "POST" && path === "/api/admin/update-student") {
+const body = await parseBody(req);
+const id = Number(body?.studentId);
+const name = cleanName(body?.name);
+const grade = Number(body?.grade);
+if (!Number.isInteger(id) || !name || name.length < 2 || !Number.isInteger(grade) || !validGradeForTeacher(teacherSlug, grade)) return fail("اكتب الاسم واختار الصف.");
+const pw = body?.newPassword;
+if (pw !== undefined && pw !== "" && !validPassword(pw)) return fail(PW_MSG);
+const rows = await db.sql`UPDATE students SET full_name = ${name}, grade = ${grade} WHERE id = ${id} AND teacher_slug = ${teacherSlug} RETURNING account_id`;
+if (!rows[0]) return fail("الطالب غير موجود.", 404);
+if (pw) {
+if (!rows[0].account_id) return fail("تم حفظ الاسم والصف، بس هذا الطالب ما إله حساب لتغيير كلمة السر.");
+await db.sql`UPDATE accounts SET password_hash = ${hashPassword(pw)} WHERE id = ${rows[0].account_id}`;
+await db.sql`DELETE FROM student_sessions WHERE account_id = ${rows[0].account_id}`;
+}
+return json({ ok: true });
+}
+
+// حذف طالب ونتائجه نهائياً (ومعه الحساب إذا ما ضل عليه طلاب)
 if (req.method === "POST" && path === "/api/admin/delete-student") {
 const body = await parseBody(req);
 const id = Number(body?.studentId);
