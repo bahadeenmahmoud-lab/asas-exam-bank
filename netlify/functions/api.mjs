@@ -370,10 +370,25 @@ if (await overLimit(`catalog-ip:${clientIp(req)}`, intEnv("CATALOG_MAX_PER_IP_10
     if (req.method === "GET" && path === "/api/results") {
       const student = await studentSession(req);
       if (!student) return fail("سجّل الدخول أولاً.", 401);
-      const results = await db.sql`SELECT sub.name AS subject, e.title AS exam, a.score, a.total, a.completed_at
+      const results = await db.sql`SELECT a.id, a.exam_id, sub.name AS subject, e.title AS exam, a.score, a.total, a.completed_at
         FROM exam_attempts a JOIN exams e ON e.id = a.exam_id JOIN subjects sub ON sub.id = e.subject_id
         WHERE a.student_id = ${student.id} AND e.teacher_slug = ${teacherSlug} ORDER BY a.completed_at DESC LIMIT 100`;
       return json({ results });
+    }
+
+    // مراجعة محاولة واحدة: كل سؤال مع إجابة الطالب والإجابة الصحيحة
+    if (req.method === "GET" && /^\/api\/attempts\/\d+$/.test(path)) {
+      const student = await studentSession(req);
+      if (!student) return fail("سجّل الدخول أولاً.", 401);
+      const attemptId = Number(path.split("/").pop());
+      const head = await db.sql`SELECT a.id, a.exam_id, a.score, a.total, a.completed_at, e.title AS exam, sub.name AS subject
+        FROM exam_attempts a JOIN exams e ON e.id = a.exam_id JOIN subjects sub ON sub.id = e.subject_id
+        WHERE a.id = ${attemptId} AND a.student_id = ${student.id} AND e.teacher_slug = ${teacherSlug}`;
+      if (!head.length) return fail("المحاولة غير موجودة.", 404);
+      const items = await db.sql`SELECT q.position, q.prompt, q.options, aa.selected_index, q.correct_index, aa.is_correct, q.explanation
+        FROM attempt_answers aa JOIN questions q ON q.id = aa.question_id
+        WHERE aa.attempt_id = ${attemptId} ORDER BY q.position`;
+      return json({ attempt: head[0], items });
     }
 
     // أسئلة أخطأ فيها الطالب: من آخر محاولة له في كل نموذج، مع الإجابة الصحيحة ودرس السؤال
