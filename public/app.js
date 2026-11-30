@@ -114,3 +114,82 @@ if(el('addStudentBtn'))el('addStudentBtn').addEventListener('click',()=>{const f
 if(el('pickerBack'))el('pickerBack').addEventListener('click',()=>{el('studentPicker').hidden=true;const p=JSON.parse(localStorage.getItem(profileStorageKey)||'{}');if(p.grade)showDashboard(p)});
 const addGrade=el('addGradeSelect');if(addGrade){grades.forEach(g=>{const o=document.createElement('option');o.value=g.value;o.textContent=g.label;addGrade.append(o)});const upd=()=>{const tf=el('addTrackField'),ts=el('addTrackSelect');if(!tf||!ts)return;const on=['10','11','12'].includes(addGrade.value)&&appConfig.requireTrack!==false;tf.hidden=!on;tf.style.display=on?'':'none';ts.required=on;if(!on)ts.value=''};addGrade.addEventListener('change',upd);upd()}
 const addForm=el('addStudentForm');if(addForm)addForm.addEventListener('submit',async(e)=>{e.preventDefault();clearError('addError');if(!addForm.reportValidity())return;const fd=new FormData(addForm);try{const r=await fetch('/api/auth/add-student',{method:'POST',headers:apiHeaders,body:JSON.stringify({name:String(fd.get('name')).trim(),grade:fd.get('grade'),track:appConfig.trackValue||fd.get('track')||''})});const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذّرت إضافة الطالب.');addForm.reset();showToast('تمت إضافة '+d.student.full_name);enterStudent(d.student,el('studentPicker').dataset.phone)}catch(err){setError('addError',err.message)}});
+
+// ===== صفحة الطالب: المواد بوكسات، والضغط على المادة بيعرض امتحاناتها =====
+(function () {
+const st = document.createElement('style');
+st.textContent = '#subjectChips{display:none!important}'
++ '#myProgress:not(.sd-open){display:none!important}'
++ '.subj-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}'
++ '.subj-tile{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:right;background:#fff;border:2px solid #e3edf4;border-radius:20px;padding:20px;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s;box-shadow:0 6px 18px rgba(18,63,96,.06)}'
++ '.subj-tile:hover,.subj-tile:focus-visible{transform:translateY(-3px);border-color:var(--c);box-shadow:0 14px 28px rgba(18,63,96,.12);outline:none}'
++ '.subj-ic{width:56px;height:56px;border-radius:16px;background:var(--bg);display:grid;place-items:center;font-size:28px}'
++ '.subj-tile b{font-size:19px;color:#123f60}.subj-meta{font-size:13px;color:#5b6b7a}'
++ '.subj-bar{width:100%;height:8px;border-radius:8px;background:#edf2f6;overflow:hidden}.subj-bar i{display:block;height:100%;border-radius:8px;background:var(--c)}'
++ '.subj-head{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px}'
++ '.subj-head h3{margin:0;font-size:22px;color:#123f60;display:flex;align-items:center;gap:10px}'
++ '.subj-back{border:1px solid #d6e3ec;background:#fff;border-radius:12px;padding:10px 16px;font:inherit;font-weight:700;color:#123f60;cursor:pointer}'
++ '.exam-done{display:inline-flex;align-items:center;gap:6px;background:#e8f7ef;color:#0c7a45;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}'
++ '.prog-toggle{border:1px solid #d6e3ec;background:#fff;border-radius:12px;padding:10px 16px;font:inherit;font-weight:700;color:#123f60;cursor:pointer}'
++ '@media(max-width:520px){.subj-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.subj-tile{padding:16px}.subj-ic{width:48px;height:48px;font-size:24px}.subj-tile b{font-size:16px}}';
+document.head.append(st);
+
+// زر «تقدّمي ونتائجي» بدل ما تكون لوحة التقدّم مفتوحة دايماً
+const actions = document.querySelector('#dashboard .dash-actions');
+if (actions) {
+const t = document.createElement('button'); t.type = 'button'; t.className = 'prog-toggle'; t.textContent = '📊 تقدّمي ونتائجي';
+t.addEventListener('click', () => { const box = document.getElementById('myProgress'); if (!box) return; const open = box.classList.toggle('sd-open'); t.textContent = open ? '✕ إخفاء التقدّم' : '📊 تقدّمي ونتائجي'; if (open) box.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+actions.prepend(t);
+}
+})();
+
+const SUBJ_LOOK = [['التربية الرياضية', '⚽', '#2e9b4f', '#eaf8ee'], ['عرب', '📖', '#e8457a', '#fff0f4'], ['رياض', '🔢', '#2f78e0', '#eef4ff'], ['علوم', '🔬', '#14a76c', '#e9fbf3'], ['إنجليز', '🔤', '#6f42e0', '#f3eeff'], ['إسلام', '🕌', '#0f9fb3', '#e7f9fc'], ['اجتماع', '🌍', '#e08a12', '#fff5e6'], ['مهني', '🛠️', '#8d6e63', '#f6f0ed'], ['رقمي', '💻', '#0b8fd0', '#e8f6fd'], ['فني', '🎨', '#d1497f', '#fdeef4'], ['فيزياء', '⚡', '#d98a06', '#fff7e6'], ['كيمياء', '⚗️', '#0e9f75', '#e7faf3'], ['أحياء', '🧬', '#1f9d4c', '#ebfbf0'], ['تاريخ', '🏛️', '#a16207', '#fbf4e6'], ['جغراف', '🗺️', '#3a7d44', '#edf7ee']];
+function subjLook(name) { for (const [k, ic, c, bg] of SUBJ_LOOK) if (String(name).includes(k)) return { ic, c, bg }; return { ic: '📘', c: '#1f86c6', bg: '#eef4ff' }; }
+let studentResults = [], resultsAt = 0;
+async function refreshStudentResults(force) {
+if (!force && Date.now() - resultsAt < 20000) return;
+try { const r = await fetch('/api/results', { cache: 'no-store', headers: apiHeaders }); studentResults = r.ok ? ((await r.json()).results || []) : []; resultsAt = Date.now(); } catch { studentResults = []; }
+}
+function bestByExam() { const m = {}; for (const r of studentResults) { const p = r.total ? Math.round(r.score / r.total * 100) : 0; if (!(r.exam in m) || p > m[r.exam].p) m[r.exam] = { p, s: r.score, t: r.total }; } return m; }
+
+const renderExamsCards = renderExams;
+renderExams = function () {
+if (!backendReady) return renderExamsCards();
+const grid = el('examGrid'); const sel = el('subjectSelect').value; const best = bestByExam();
+if (!sel) {
+grid.innerHTML = '';
+const subjects = [...new Set(serverExams.map((x) => x.subject))];
+if (!subjects.length) { grid.innerHTML = '<div class="empty-state">لسه ما في امتحانات منشورة لصفّك.</div>'; return; }
+const wrap = document.createElement('div'); wrap.className = 'subj-grid';
+subjects.forEach((name) => {
+const exams = serverExams.filter((x) => x.subject === name); const done = exams.filter((x) => x.title in best).length; const L = subjLook(name);
+const b = document.createElement('button'); b.type = 'button'; b.className = 'subj-tile'; b.style.setProperty('--c', L.c); b.style.setProperty('--bg', L.bg);
+const ic = document.createElement('span'); ic.className = 'subj-ic'; ic.textContent = L.ic; ic.setAttribute('aria-hidden', 'true');
+const t = document.createElement('b'); t.textContent = name;
+const meta = document.createElement('span'); meta.className = 'subj-meta'; meta.textContent = `${exams.length} امتحانات` + (done ? ` · حلّيت ${done}` : '');
+const bar = document.createElement('span'); bar.className = 'subj-bar'; const fill = document.createElement('i'); fill.style.width = (exams.length ? Math.round(done / exams.length * 100) : 0) + '%'; bar.append(fill);
+b.append(ic, t, meta, bar);
+b.addEventListener('click', () => { el('subjectSelect').value = name; renderSubjectChips(); renderExams(); el('examGrid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+wrap.append(b);
+});
+grid.append(wrap);
+return;
+}
+renderExamsCards();
+const L = subjLook(sel);
+const head = document.createElement('div'); head.className = 'subj-head';
+const back = document.createElement('button'); back.type = 'button'; back.className = 'subj-back'; back.textContent = '→ كل المواد';
+back.addEventListener('click', () => { el('subjectSelect').value = ''; renderSubjectChips(); renderExams(); el('dashboard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+const h = document.createElement('h3'); const hi = document.createElement('span'); hi.textContent = L.ic; hi.setAttribute('aria-hidden', 'true'); h.append(hi, document.createTextNode(sel));
+head.append(back, h); grid.prepend(head);
+grid.querySelectorAll('.exam-card').forEach((card) => {
+const title = card.querySelector('h3')?.textContent; const r = best[title]; if (!r) return;
+const tag = document.createElement('span'); tag.className = 'exam-done'; tag.textContent = `✓ علامتك ${r.s}/${r.t}`;
+card.querySelector('.exam-meta')?.append(tag);
+const btn = card.querySelector('button'); if (btn) btn.textContent = 'أعد الحل';
+});
+};
+
+const loadServerExamsBase = loadServerExams;
+loadServerExams = async function () { await refreshStudentResults(true); return loadServerExamsBase.apply(this, arguments); };
+if (localStorage.getItem(profileStorageKey)) refreshStudentResults(true).then(() => { if (backendReady && serverExams.length) renderExams(); });
