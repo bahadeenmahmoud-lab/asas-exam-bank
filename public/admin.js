@@ -116,7 +116,7 @@ function xlsxRowsToExams(rows) {
 
 $('importBtn').addEventListener('click', async () => {
   const file = $('importFile').files[0]; const status = $('adminStatus'); status.className = 'status-line';
-  if (!file) { status.textContent = 'اختار ملف Excel أو JSON أولاً.'; status.classList.add('error'); return; }
+  if (!file) { status.textContent = 'اختر ملف Excel أو JSON أولاً.'; status.classList.add('error'); return; }
   try {
     let exams;
     if (/\.json$/i.test(file.name)) { const payload = JSON.parse(await file.text()); exams = payload.exams; }
@@ -155,7 +155,7 @@ if (!list.length) { const tr = document.createElement('tr'); const td = document
 async function deleteStudent(s, btn) {
 const status = $('studentsStatus');
 if (btn.dataset.confirm !== '1') {
-btn.dataset.confirm = '1'; btn.textContent = 'متأكد؟ اضغط مرة ثانية'; btn.style.background = '#a8463b'; btn.style.color = '#fff';
+btn.dataset.confirm = '1'; btn.textContent = 'هل أنت متأكد؟ اضغط مرة أخرى'; btn.style.background = '#a8463b'; btn.style.color = '#fff';
 setTimeout(() => { if (btn.isConnected && !btn.disabled) { btn.dataset.confirm = ''; btn.textContent = 'حذف'; btn.style.background = '#fff5f3'; btn.style.color = '#a8463b'; } }, 5000);
 return;
 }
@@ -188,7 +188,7 @@ const sec = (id) => { const n = $(id); return n ? n.closest('section.admin-card'
 const P = {
 exam: { el: sec('examForm'), icon: '📝', title: 'إضافة امتحان', desc: 'أضف نموذج امتحان جديد سؤال سؤال.' },
 import: { el: sec('importFile'), icon: '📤', title: 'رفع الأسئلة', desc: 'ارفع ملف Excel أو JSON، وابنِ الامتحان النهائي.' },
-students: { el: sec('studentsBody'), icon: '👥', title: 'معلومات الطلاب', desc: 'ابحث عن طالب، وشوف بياناته، واحذف الحسابات.' },
+students: { el: sec('studentsBody'), icon: '👥', title: 'معلومات الطلاب', desc: 'ابحث عن طالب، واطّلع على بياناته، واحذف الحسابات.' },
 edit: { el: sec('studentsBody'), icon: '✏️', title: 'تعديل حساب طالب', desc: 'غيّر اسم الطالب أو صفه أو كلمة السر.' },
 results: { el: sec('resultsBody'), icon: '📊', title: 'نتائج الطلاب', desc: 'آخر نتائج الامتحانات وتنزيلها Excel.' },
 downloads: { el: null, icon: '⬇️', title: 'تنزيل البيانات', desc: 'بيانات الطلاب والنتائج وقالب الأسئلة بملفات Excel.' }
@@ -204,7 +204,7 @@ panel.append(dl); P.downloads.el = dl;
 
 // شريط العودة والعنوان + رسالة الحالة المشتركة
 const bar = document.createElement('div'); bar.className = 'admin-viewbar'; bar.hidden = true;
-const back = document.createElement('button'); back.type = 'button'; back.className = 'admin-back'; back.textContent = '→ رجوع للبوكسات';
+const back = document.createElement('button'); back.type = 'button'; back.className = 'admin-back'; back.textContent = '→ رجوع إلى القائمة';
 const h = document.createElement('h2'); bar.append(back, h);
 stats.after(bar);
 const status = $('adminStatus'); if (status) bar.after(status);
@@ -228,7 +228,7 @@ function show(key) {
 const p = P[key]; sections.forEach((s) => { s.hidden = s !== p.el; });
 tiles.hidden = true; bar.hidden = false; h.textContent = p.title; if (status) status.hidden = false;
 const st = $('studentsStatus');
-if (key === 'edit' && st) { st.className = 'status-line'; st.textContent = 'ابحث عن الطالب، واضغط «تعديل» جنب اسمه.'; setTimeout(() => $('studentSearch')?.focus(), 50); }
+if (key === 'edit' && st) { st.className = 'status-line'; st.textContent = 'ابحث عن الطالب، واضغط «تعديل» بجانب اسمه.'; setTimeout(() => $('studentSearch')?.focus(), 50); }
 else if (key === 'students' && st) st.textContent = '';
 window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -239,8 +239,8 @@ const sBox = P.students.el; let editing = null;
 const f = document.createElement('form'); f.className = 'edit-form'; f.hidden = true;
 f.innerHTML = '<label>اسم الطالب<input name="name" required minlength="2" maxlength="100"></label>'
 + '<label>الصف<select name="grade" required></select></label>'
-+ '<label>كلمة سر جديدة (اختياري)<input name="pw" type="password" minlength="6" maxlength="100" autocomplete="new-password" placeholder="اتركها فاضية إذا ما بدك تغيّرها"></label>'
-+ '<div class="row"><button class="primary-btn" type="submit">حفظ التعديل</button><button class="admin-back" type="button" data-cancel>إلغاء</button><small style="color:#5d7384">كلمة السر الجديدة بتنطبق على كل الإخوة المسجّلين على نفس الرقم، وبتطلّعهم من كل الأجهزة.</small></div>';
++ '<label>كلمة سر جديدة (اختياري)<input name="pw" type="password" minlength="6" maxlength="100" autocomplete="new-password" placeholder="اتركها فارغة إذا لم ترد تغييرها"></label>'
++ '<div class="row"><button class="primary-btn" type="submit">حفظ التعديل</button><button class="admin-back" type="button" data-cancel>إلغاء</button><small style="color:#5d7384">كلمة السر الجديدة تنطبق على جميع الإخوة المسجّلين على الرقم نفسه، وتُخرجهم من جميع الأجهزة.</small></div>';
 gradeValues.forEach((g) => { const o = document.createElement('option'); o.value = String(g); o.textContent = g === 11 ? 'الأول الثانوي' : g === 12 ? 'التوجيهي' : `الصف ${g}`; f.elements.grade.append(o); });
 const tableWrap = sBox.querySelector('.table-wrap'); sBox.insertBefore(f, tableWrap);
 function closeEdit() { editing = null; f.hidden = true; f.reset(); }
