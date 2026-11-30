@@ -95,7 +95,7 @@ async function startServerExam(meta){try{const r=await fetch(`/api/exams/${meta.
 function startExam(q){activeExam={...q,backend:false};answerSelections=[];questionIndex=0;score=0;el('dashboard').hidden=true;el('questionView').hidden=false;showQuestion();window.scrollTo({top:0,behavior:'smooth'})}
 function showQuestion(){selectedAnswer=null;answered=false;const q=activeExam.questions[questionIndex],choices=q.options||q.answers;el('questionSubject').textContent=activeExam.subject;el('questionCount').textContent=`السؤال ${questionIndex+1} من ${activeExam.questions.length}`;el('questionText').textContent=q.prompt||q.text;el('progressBar').style.width=((questionIndex+1)/activeExam.questions.length*100)+'%';el('feedback').hidden=true;el('nextQuestion').disabled=true;el('nextQuestion').innerHTML=activeExam.backend?'تثبيت الإجابة <span>←</span>':'تحقق من الإجابة <span>←</span>';const box=el('answers');box.innerHTML='';choices.forEach((a,i)=>{const b=document.createElement('button');b.className='answer-option';b.type='button';b.innerHTML=`<i>${'أبجد'[i]||i+1}</i><span>${esc(a)}</span>`;b.addEventListener('click',()=>{if(answered)return;selectedAnswer=i;el('nextQuestion').disabled=false;document.querySelectorAll('.answer-option').forEach(x=>x.classList.remove('selected'));b.classList.add('selected')});box.append(b)})}
 el('nextQuestion').addEventListener('click',async()=>{if(selectedAnswer===null)return;if(answered){if(questionIndex===activeExam.questions.length-1){await finishExam();return}questionIndex++;showQuestion();return}answered=true;const q=activeExam.questions[questionIndex];if(activeExam.backend){answerSelections.push({questionId:q.id,selectedIndex:selectedAnswer});const f=el('feedback');f.className='answer-feedback good';f.textContent='تم تسجيل إجابتك. نتيجتك تظهر بعد إنهاء النموذج.';f.hidden=false}else{document.querySelectorAll('.answer-option').forEach((b,i)=>{if(i===q.correct)b.classList.add('correct');else if(i===selectedAnswer)b.classList.add('wrong')});const good=selectedAnswer===q.correct;if(good)score++;const f=el('feedback');f.className='answer-feedback '+(good?'good':'bad');f.textContent=(good?'إجابة صحيحة! ':'الإجابة الصحيحة: '+q.answers[q.correct]+'. ')+q.explain;f.hidden=false}el('nextQuestion').innerHTML=questionIndex===activeExam.questions.length-1?'عرض النتيجة <span>←</span>':'السؤال التالي <span>←</span>'});
-async function finishExam(){const p=JSON.parse(localStorage.getItem(profileStorageKey)||'{}');let finalScore=score,total=activeExam.questions.length;if(activeExam.backend){try{const r=await fetch('/api/attempts',{method:'POST',headers:apiHeaders,body:JSON.stringify({examId:activeExam.id,answers:answerSelections})});const result=await r.json();if(!r.ok)throw new Error(result.error||'تعذر حفظ النتيجة.');finalScore=Number(result.result.score);total=Number(result.result.total)}catch(error){showToast(error.message);return}}else{const all=JSON.parse(localStorage.getItem(resultsStorageKey)||'{}');all[p.grade+'|'+activeExam.subject]={score,total,date:new Date().toISOString()};localStorage.setItem(resultsStorageKey,JSON.stringify(all))}el('questionView').hidden=true;el('dashboard').hidden=false;if(backendReady)await loadServerExams();else renderExams();window.scrollTo({top:0,behavior:'smooth'});showToast(`أنهيت التدريب! نتيجتك ${finalScore}/${total} (${Math.round(finalScore/total*100)}%)`)}
+async function finishExam(){const p=JSON.parse(localStorage.getItem(profileStorageKey)||'{}');let finalScore=score,total=activeExam.questions.length;if(activeExam.backend){try{const r=await fetch('/api/attempts',{method:'POST',headers:apiHeaders,body:JSON.stringify({examId:activeExam.id,answers:answerSelections})});const result=await r.json();if(!r.ok)throw new Error(result.error||'تعذر حفظ النتيجة.');finalScore=Number(result.result.score);total=Number(result.result.total);window.__lastAttemptId=result.result.id}catch(error){showToast(error.message);return}}else{const all=JSON.parse(localStorage.getItem(resultsStorageKey)||'{}');all[p.grade+'|'+activeExam.subject]={score,total,date:new Date().toISOString()};localStorage.setItem(resultsStorageKey,JSON.stringify(all))}el('questionView').hidden=true;el('dashboard').hidden=false;if(backendReady)await loadServerExams();else renderExams();window.scrollTo({top:0,behavior:'smooth'});showToast(`أنهيت التدريب! نتيجتك ${finalScore}/${total} (${Math.round(finalScore/total*100)}%)`);if(activeExam&&activeExam.backend&&window.__lastAttemptId){const id=window.__lastAttemptId;window.__lastAttemptId=null;setTimeout(()=>window.openAttemptReview&&openAttemptReview(id),400)}}
 el('backToExams').addEventListener('click',()=>{el('questionView').hidden=true;el('dashboard').hidden=false;window.scrollTo({top:0,behavior:'smooth'})});
 let toastTimer;function showToast(message){const t=el('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200)}
 const saved=localStorage.getItem(profileStorageKey);if(saved){try{showDashboard(JSON.parse(saved))}catch{localStorage.removeItem(profileStorageKey)}}
@@ -187,9 +187,91 @@ const title = card.querySelector('h3')?.textContent; const r = best[title]; if (
 const tag = document.createElement('span'); tag.className = 'exam-done'; tag.textContent = `✓ علامتك ${r.s}/${r.t}`;
 card.querySelector('.exam-meta')?.append(tag);
 const btn = card.querySelector('button'); if (btn) btn.textContent = 'أعد الحل';
+const last = studentResults.find((x) => x.exam === title && x.id); if (last && btn && !card.querySelector('.rv-card-btn')) { const rb = document.createElement('button'); rb.type = 'button'; rb.className = (btn.className || '') + ' rv-card-btn'; rb.textContent = '📋 راجع أخطاءك'; rb.style.cssText = 'margin-top:8px;background:#eef4f9;color:#0f3a5c;border:1px solid #d6e3ee'; rb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openAttemptReview(last.id); }); btn.after(rb); }
 });
 };
 
 const loadServerExamsBase = loadServerExams;
 loadServerExams = async function () { await refreshStudentResults(true); return loadServerExamsBase.apply(this, arguments); };
 if (localStorage.getItem(profileStorageKey)) refreshStudentResults(true).then(() => { if (backendReady && serverExams.length) renderExams(); });
+
+// ===== مراجعة الإجابات بعد كل امتحان، وتبقى محفوظة في حساب الطالب =====
+(function () {
+const css = document.createElement('style');
+css.textContent = `
+.rv-ov{position:fixed;inset:0;background:rgba(15,58,92,.55);z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
+.rv-box{background:#fff;border-radius:18px;max-width:720px;width:100%;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);direction:rtl;text-align:right}
+.rv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.rv-top h3{margin:0 0 4px;font-size:1.15rem;color:#0f3a5c}
+.rv-sub{color:#5b6b7a;font-size:.92rem}
+.rv-x{border:0;background:#eef4f9;border-radius:10px;width:36px;height:36px;font-size:18px;cursor:pointer;flex:none}
+.rv-tabs{display:flex;gap:8px;margin:10px 0 14px;flex-wrap:wrap}
+.rv-tabs button{border:1px solid #d6e3ee;background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;font:inherit}
+.rv-tabs button.on{background:#1f86c6;color:#fff;border-color:#1f86c6}
+.rv-q{border:1px solid #e3ebf2;border-radius:14px;padding:14px;margin-bottom:12px}
+.rv-q.bad{border-color:#f3c2c8;background:#fffafa}.rv-q.good{border-color:#c6ead3}
+.rv-qh{font-weight:700;margin-bottom:8px;color:#0f3a5c;line-height:1.7}
+.rv-opt{padding:8px 12px;border-radius:10px;margin:5px 0;background:#f6f9fc;border:1px solid transparent}
+.rv-opt.ok{background:#e9f8ef;border-color:#38a169;color:#1d6b3c;font-weight:700}
+.rv-opt.no{background:#fdecee;border-color:#e05263;color:#a3263a}
+.rv-exp{margin-top:8px;padding:8px 12px;background:#f1f7fc;border-radius:10px;font-size:.93rem;color:#2c4a63}
+.rv-hist{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e3ebf2;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.rv-hist button{border:0;background:#1f86c6;color:#fff;border-radius:10px;padding:7px 14px;cursor:pointer;font:inherit;white-space:nowrap}
+.rv-empty{text-align:center;color:#5b6b7a;padding:20px}
+`;
+document.head.append(css);
+const H = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const opts = (o) => { if (Array.isArray(o)) return o; try { const p = JSON.parse(o); return Array.isArray(p) ? p : []; } catch { return []; } };
+const fmtDate = (d) => { try { return new Date(d).toLocaleDateString('ar-JO', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } };
+function modal() {
+const ov = document.createElement('div'); ov.className = 'rv-ov';
+const box = document.createElement('div'); box.className = 'rv-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+ov.append(box);
+const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+const onKey = (e) => { if (e.key === 'Escape') close(); };
+ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+document.addEventListener('keydown', onKey);
+document.body.append(ov);
+box.close = close;
+return box;
+}
+window.openAttemptReview = async function (id) {
+const box = modal(); box.innerHTML = '<div class="rv-empty">جارٍ تحميل المراجعة…</div>';
+let data;
+try { const r = await fetch('/api/attempts/' + encodeURIComponent(id), { cache: 'no-store', headers: apiHeaders }); data = await r.json(); if (!r.ok) throw new Error(data.error || 'تعذّر تحميل المراجعة.'); }
+catch (e) { box.innerHTML = '<div class="rv-empty">' + H(e.message || 'تعذّر تحميل المراجعة.') + '</div>'; return; }
+const a = data.attempt, items = (data.items || []).map((q, i) => ({ ...q, n: i + 1 }));
+const wrong = items.filter((x) => !x.is_correct).length;
+let mode = wrong ? 'wrong' : 'all';
+const draw = () => {
+const list = items.filter((x) => mode === 'all' || !x.is_correct);
+const qs = list.map((q) => {
+const o = opts(q.options), ci = Number(q.correct_index), si = Number(q.selected_index);
+const ol = o.map((t, i) => '<div class="rv-opt ' + (i === ci ? 'ok' : (i === si ? 'no' : '')) + '">' + (i === ci ? '✓ ' : (i === si ? '✗ ' : '')) + H(t) + (i === si ? ' <small>(إجابتك)</small>' : '') + '</div>').join('');
+return '<div class="rv-q ' + (q.is_correct ? 'good' : 'bad') + '"><div class="rv-qh">' + (q.is_correct ? '✅' : '❌') + ' السؤال ' + q.n + ': ' + H(q.prompt) + '</div>' + ol + (q.explanation ? '<div class="rv-exp">💡 ' + H(q.explanation) + '</div>' : '') + '</div>';
+}).join('');
+box.innerHTML = '<div class="rv-top"><div><h3>📋 مراجعة: ' + H(a.exam) + '</h3><div class="rv-sub">' + H(a.subject) + ' · علامتك ' + H(a.score) + '/' + H(a.total) + ' · ' + H(fmtDate(a.completed_at)) + '</div></div><button class="rv-x" type="button" aria-label="إغلاق">✕</button></div>'
++ '<div class="rv-tabs"><button type="button" data-m="wrong" class="' + (mode === 'wrong' ? 'on' : '') + '">❌ أخطائي (' + wrong + ')</button><button type="button" data-m="all" class="' + (mode === 'all' ? 'on' : '') + '">كل الأسئلة (' + items.length + ')</button></div>'
++ (qs || '<div class="rv-empty">🎉 لا توجد أخطاء في هذا الامتحان. أحسنت!</div>');
+box.querySelector('.rv-x').onclick = box.close;
+box.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { mode = b.dataset.m; draw(); box.parentNode.scrollTop = 0; }; });
+};
+draw();
+};
+window.openAttemptHistory = async function () {
+const box = modal(); box.innerHTML = '<div class="rv-empty">جارٍ التحميل…</div>';
+await refreshStudentResults(true);
+const rs = studentResults.filter((r) => r.id);
+box.innerHTML = '<div class="rv-top"><div><h3>📋 امتحاناتي السابقة</h3><div class="rv-sub">اختر أي امتحان لمراجعة إجاباتك وأخطائك.</div></div><button class="rv-x" type="button" aria-label="إغلاق">✕</button></div>'
++ (rs.length ? rs.map((r) => '<div class="rv-hist"><div><b>' + H(r.exam) + '</b><div class="rv-sub">' + H(r.subject) + ' · ' + H(r.score) + '/' + H(r.total) + ' · ' + H(fmtDate(r.completed_at)) + '</div></div><button type="button" data-id="' + H(r.id) + '">راجع</button></div>').join('') : '<div class="rv-empty">لم تحلّ أي امتحان بعد.</div>');
+box.querySelector('.rv-x').onclick = box.close;
+box.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { box.close(); openAttemptReview(b.dataset.id); }; });
+};
+const acts = document.querySelector('#dashboard .dash-actions');
+if (acts && !document.getElementById('historyBtn')) {
+const hb = document.createElement('button'); hb.type = 'button'; hb.id = 'historyBtn';
+const ref = document.getElementById('switchStudentBtn'); if (ref) hb.className = ref.className;
+hb.textContent = '📋 امتحاناتي وأخطائي'; hb.addEventListener('click', () => openAttemptHistory());
+acts.prepend(hb);
+}
+})();
