@@ -91,7 +91,7 @@ async function overLimit(bucket, max, windowSeconds) {
   if (Math.random() < 0.02) await db.sql`DELETE FROM rate_limit_events WHERE created_at < NOW() - INTERVAL '2 days'`;
   return false;
 }
-const tooMany = (message = "طلبات كثيرة. حاول مرة ثانية بعد شوي.") => fail(message, 429);
+const tooMany = (message = "طلبات كثيرة. حاول مرة أخرى بعد قليل.") => fail(message, 429);
 const teacherSlugs = new Set(["asas", "mohammad-bataineh", "maher-abu-bakr"]);
 const teacherFor = (req) => {
   const value = req.headers.get("x-teacher-slug") || "asas";
@@ -133,9 +133,9 @@ const ttl = SESSION_DAYS * 24 * 60 * 60;
 await db.sql`INSERT INTO student_sessions (token_hash, student_id, account_id, expires_at) VALUES (${hash(token)}, ${studentId}, ${accountId}, NOW() + (${ttl} * INTERVAL '1 second'))`;
 return setCookie("asas_student", token, ttl);
 }
-const PW_MSG = "كلمة السر لازم تكون 6 أحرف أو أرقام على الأقل.";
-const TAKEN_MSG = "هذا الرقم مسجّل من قبل. ادخل برقمك وكلمة السر، أو اختر «نسيت كلمة السر».";
-const NO_ACCOUNT_MSG = "ما في حساب على هذا الرقم. سجّل حساب جديد.";
+const PW_MSG = "يجب أن تتكون كلمة السر من 6 أحرف أو أرقام على الأقل.";
+const TAKEN_MSG = "هذا الرقم مسجّل مسبقاً. ادخل برقمك وكلمة السر، أو اختر «نسيت كلمة السر».";
+const NO_ACCOUNT_MSG = "لا يوجد حساب على هذا الرقم. سجّل حساباً جديداً.";
 
 async function studentSession(req) {
 const token = cookieValue(req, "asas_student");
@@ -228,8 +228,8 @@ const sentRecently = await db.sql`SELECT phone FROM verification_codes WHERE tea
 if (sentRecently.length) return fail("انتظر دقيقة قبل طلب رمز جديد.", 429);
 const ip = clientIp(req);
 if (await overLimit(`otp-ip:${ip}`, intEnv("OTP_MAX_PER_IP_HOUR", 20), 3600)) return tooMany();
-if (await overLimit(`otp-phone:${phone}`, intEnv("OTP_MAX_PER_PHONE_DAY", 5), 86400)) return tooMany("وصلت للحد اليومي لرسائل التحقق لهذا الرقم. حاول بكرا.");
-if (await overLimit("otp-global", intEnv("OTP_MAX_GLOBAL_HOUR", 300), 3600)) return fail("الخدمة مضغوطة حالياً. حاول بعد شوي.", 503);
+if (await overLimit(`otp-phone:${phone}`, intEnv("OTP_MAX_PER_PHONE_DAY", 5), 86400)) return tooMany("وصلت للحد اليومي لرسائل التحقق لهذا الرقم. حاول غداً.");
+if (await overLimit("otp-global", intEnv("OTP_MAX_GLOBAL_HOUR", 300), 3600)) return fail("الخدمة مضغوطة حالياً. حاول بعد قليل.", 503);
 const localDemo = otpDemoMode();
 const code = localDemo ? DEMO_OTP : String(randomInt(100000, 1000000));
 const salt = otpSalt();
@@ -239,7 +239,7 @@ await db.sql`INSERT INTO verification_codes (teacher_slug, phone, code_hash, exp
 VALUES (${teacherSlug}, ${phone}, ${codeHash}, NOW() + (${OTP_MINUTES} * INTERVAL '1 minute'), 0)
 ON CONFLICT (teacher_slug, phone) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()`;
 if (localDemo) return json({ ok: true, demo: true, message: `رمز التفعيل المؤقت: ${DEMO_OTP}` });
-if (!(await sendSms(phone, `رمز التحقق لبنك الأسئلة: ${code} - لا تعطه لأحد.`))) return fail("تعذر إرسال رمز التحقق حالياً. حاول بعد شوي.", 502);
+if (!(await sendSms(phone, `رمز التحقق لبنك الأسئلة: ${code} - لا تعطه لأحد.`))) return fail("تعذر إرسال رمز التحقق حالياً. حاول بعد قليل.", 502);
 return json({ ok: true, message: "تم إرسال رمز التحقق." });
 }
 
@@ -269,7 +269,7 @@ const existing = acct ? await accountStudents(acct.id) : [];
 let student = existing.find((s) => nameKey(s.full_name) === nameKey(name)) || null;
 if (purpose === "reset" && !student) student = existing[0] || null;
 // حماية من سرقة الحساب: لاستعادة كلمة السر، أو ما دام رمز التحقق تجريبياً، يجب أن يطابق الاسم طالباً مسجّلاً على الرقم
-if (existing.length && !student && (purpose === "reset" || otpDemoMode())) return fail("الاسم لا يطابق أي طالب مسجّل على هذا الرقم. اكتب الاسم كما سجّلته أول مرة، وبعد الدخول بتقدر تضيف إخوته.", 403);
+if (existing.length && !student && (purpose === "reset" || otpDemoMode())) return fail("الاسم لا يطابق أي طالب مسجّل على هذا الرقم. اكتب الاسم كما سجّلته أول مرة، وبعد الدخول يمكنك إضافة إخوته.", 403);
 const track = teacherSlug === "mohammad-bataineh" ? "الأكاديمي" : "";
 const grade = Number(body?.grade);
 if (!student) {
@@ -298,14 +298,14 @@ if (req.method === "POST" && path === "/api/auth/login") {
 const body = await parseBody(req);
 const phone = phoneOnly(body?.phone);
 const password = String(body?.password || "").slice(0, 100);
-if (await overLimit(`login-ip:${clientIp(req)}`, intEnv("LOGIN_MAX_PER_IP_15MIN", 20), 900)) return tooMany("محاولات دخول كثيرة. استنى ربع ساعة وجرّب مرة ثانية.");
-if (!validPhone(phone) || !password) return fail("أدخل رقم الموبايل وكلمة السر.", 401);
-if (await overLimit(`login-phone:${phone}`, intEnv("LOGIN_MAX_PER_PHONE_15MIN", 8), 900)) return tooMany("محاولات دخول كثيرة على هذا الرقم. استنى ربع ساعة أو اختر «نسيت كلمة السر».");
+if (await overLimit(`login-ip:${clientIp(req)}`, intEnv("LOGIN_MAX_PER_IP_15MIN", 20), 900)) return tooMany("محاولات دخول كثيرة. انتظر ربع ساعة وحاول مرة أخرى.");
+if (!validPhone(phone) || !password) return fail("أدخل رقم الهاتف وكلمة السر.", 401);
+if (await overLimit(`login-phone:${phone}`, intEnv("LOGIN_MAX_PER_PHONE_15MIN", 8), 900)) return tooMany("محاولات دخول كثيرة على هذا الرقم. انتظر ربع ساعة أو اختر «نسيت كلمة السر».");
 const acct = await findAccount(teacherSlug, phone);
 if (acct && !acct.password_hash) return fail("حسابك مسجّل قبل إضافة كلمات السر. اختر «نسيت كلمة السر» وعيّن كلمة سر جديدة.", 403);
-if (!acct || !checkPassword(password, acct.password_hash)) return fail("رقم الموبايل أو كلمة السر غير صحيحة.", 401);
+if (!acct || !checkPassword(password, acct.password_hash)) return fail("رقم الهاتف أو كلمة السر غير صحيحة.", 401);
 const students = await accountStudents(acct.id);
-if (!students.length) return fail("ما في طلاب على هذا الحساب.", 404);
+if (!students.length) return fail("لا يوجد طلاب على هذا الحساب.", 404);
 const cookie = await startSession(acct.id, students[0].id);
 return json({ ok: true, student: publicStudent(students[0]), students: students.map(publicStudent) }, 200, { "set-cookie": cookie });
 }
@@ -339,9 +339,9 @@ if (await overLimit(`add-student:${student.account_id}`, 10, 86400)) return tooM
 const body = await parseBody(req);
 const name = cleanName(body?.name);
 const grade = Number(body?.grade);
-if (!name || name.length < 2 || !Number.isInteger(grade) || !validGradeForTeacher(teacherSlug, grade)) return fail("اكتب اسم الطالب واختار صفه.");
+if (!name || name.length < 2 || !Number.isInteger(grade) || !validGradeForTeacher(teacherSlug, grade)) return fail("اكتب اسم الطالب واختر صفه.");
 const existing = await accountStudents(student.account_id);
-if (existing.length >= MAX_STUDENTS_PER_ACCOUNT) return fail(`الحد الأعلى ${MAX_STUDENTS_PER_ACCOUNT} طلاب على نفس الرقم.`);
+if (existing.length >= MAX_STUDENTS_PER_ACCOUNT) return fail(`الحد الأعلى ${MAX_STUDENTS_PER_ACCOUNT} طلاب على الرقم نفسه.`);
 if (existing.some((s) => nameKey(s.full_name) === nameKey(name))) return fail("هذا الطالب مضاف على حسابك من قبل.", 409);
 const track = teacherSlug === "mohammad-bataineh" ? "الأكاديمي" : "";
 const added = (await db.sql`INSERT INTO students (teacher_slug, full_name, phone, grade, track, account_id)
@@ -404,7 +404,7 @@ const mistakes = await db.sql`WITH latest AS (
       const examId = Number(path.split("/").pop());
       const student = await studentSession(req);
       if (!student) return fail("سجّل الدخول أولاً.", 401);
-      if (await overLimit(`exam-fetch:${student.id}`, intEnv("EXAM_FETCH_MAX_PER_STUDENT_HOUR", 60), 3600)) return tooMany("فتحت امتحانات كثيرة خلال وقت قصير. استنى شوي وارجع.");
+      if (await overLimit(`exam-fetch:${student.id}`, intEnv("EXAM_FETCH_MAX_PER_STUDENT_HOUR", 60), 3600)) return tooMany("فتحت امتحانات كثيرة خلال وقت قصير. انتظر قليلاً ثم عد.");
 const exams = await db.sql`SELECT id, grade FROM exams WHERE id = ${examId} AND teacher_slug = ${teacherSlug} AND status = 'published'`;
       if (!exams[0] || Number(exams[0].grade) !== Number(student.grade)) return fail("الامتحان غير متاح لهذا الصف.", 404);
       const questions = await db.sql`SELECT id, position, prompt, options FROM questions WHERE exam_id = ${examId} ORDER BY position`;
@@ -416,7 +416,7 @@ const exams = await db.sql`SELECT id, grade FROM exams WHERE id = ${examId} AND 
       if (!student) return fail("سجّل الدخول أولاً.", 401);
       const body = await parseBody(req);
       const examId = Number(body?.examId);
-if (await overLimit(`attempt:${student.id}`, intEnv("ATTEMPT_MAX_PER_STUDENT_HOUR", 30), 3600) || await overLimit(`attempt-ip:${clientIp(req)}`, intEnv("ATTEMPT_MAX_PER_IP_HOUR", 120), 3600)) return tooMany("سلّمت امتحانات كثيرة خلال وقت قصير. استنى شوي وارجع.");
+if (await overLimit(`attempt:${student.id}`, intEnv("ATTEMPT_MAX_PER_STUDENT_HOUR", 30), 3600) || await overLimit(`attempt-ip:${clientIp(req)}`, intEnv("ATTEMPT_MAX_PER_IP_HOUR", 120), 3600)) return tooMany("سلّمت امتحانات كثيرة خلال وقت قصير. انتظر قليلاً ثم عد.");
       const answers = body?.answers;
       if (!Number.isInteger(examId) || !Array.isArray(answers)) return fail("بيانات الامتحان غير مكتملة.");
       const questions = await db.sql`SELECT q.id, q.correct_index FROM questions q JOIN exams e ON e.id = q.exam_id
@@ -436,7 +436,7 @@ if (await overLimit(`attempt:${student.id}`, intEnv("ATTEMPT_MAX_PER_STUDENT_HOU
     if (req.method === "POST" && path === "/api/admin/login") {
       const body = await parseBody(req);
       const password = String(body?.password || "").slice(0, 200);
-      if (await overLimit(`admin-ip:${clientIp(req)}`, 5, 900)) return tooMany("محاولات دخول كثيرة. استنى ربع ساعة وجرّب مرة ثانية.");
+      if (await overLimit(`admin-ip:${clientIp(req)}`, 5, 900)) return tooMany("محاولات دخول كثيرة. انتظر ربع ساعة وحاول مرة أخرى.");
       if (await overLimit("admin-global", 30, 3600)) return tooMany("محاولات دخول كثيرة. جرّب لاحقاً.");
       const configured = env("ADMIN_PASSWORD");
       if (!configured) return fail("لم تُضبط كلمة مرور الإدارة بعد.", 503);
@@ -476,13 +476,13 @@ const body = await parseBody(req);
 const id = Number(body?.studentId);
 const name = cleanName(body?.name);
 const grade = Number(body?.grade);
-if (!Number.isInteger(id) || !name || name.length < 2 || !Number.isInteger(grade) || !validGradeForTeacher(teacherSlug, grade)) return fail("اكتب الاسم واختار الصف.");
+if (!Number.isInteger(id) || !name || name.length < 2 || !Number.isInteger(grade) || !validGradeForTeacher(teacherSlug, grade)) return fail("اكتب الاسم واختر الصف.");
 const pw = body?.newPassword;
 if (pw !== undefined && pw !== "" && !validPassword(pw)) return fail(PW_MSG);
 const rows = await db.sql`UPDATE students SET full_name = ${name}, grade = ${grade} WHERE id = ${id} AND teacher_slug = ${teacherSlug} RETURNING account_id`;
 if (!rows[0]) return fail("الطالب غير موجود.", 404);
 if (pw) {
-if (!rows[0].account_id) return fail("تم حفظ الاسم والصف، بس هذا الطالب ما إله حساب لتغيير كلمة السر.");
+if (!rows[0].account_id) return fail("تم حفظ الاسم والصف، لكن هذا الطالب ليس له حساب لتغيير كلمة السر.");
 await db.sql`UPDATE accounts SET password_hash = ${hashPassword(pw)} WHERE id = ${rows[0].account_id}`;
 await db.sql`DELETE FROM student_sessions WHERE account_id = ${rows[0].account_id}`;
 }
