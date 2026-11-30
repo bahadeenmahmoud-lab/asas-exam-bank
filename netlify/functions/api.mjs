@@ -1,5 +1,6 @@
 import { getDatabase } from "@netlify/database";
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import { ProxyAgent, fetch as proxyFetch } from "undici";
 
 const db = getDatabase();
 const SESSION_DAYS = 30;
@@ -20,16 +21,24 @@ const JORMALL_URL = "https://www.josms.net/SMSServices/Clients/Prof/SingleSMS/SM
 // مؤقتاً موقوف: بوابة جورمول ما بتقبل اتصال من خارج الأردن. بعد ما يفتحوها ضيف بـ Netlify المتغيّر SMS_LIVE بقيمة true
 const jormallConfigured = () => env("SMS_LIVE") === "true" && Boolean(env("JORMALL_ACCNAME") && env("JORMALL_ACCPASS") && env("JORMALL_SENDERID"));
 const smsConfigured = () => jormallConfigured() || Boolean(env("SMS_WEBHOOK_URL") && env("SMS_WEBHOOK_TOKEN"));
+// الرسائل بتطلع من عنوان IP ثابت عن طريق SMS_PROXY_URL (مثل QuotaGuard)، لأن جورمول ما بتقبل إلا عناوين مسجّلة
+let smsProxyAgent = null;
+const smsFetch = (url, opts = {}) => {
+const proxy = env("SMS_PROXY_URL");
+if (!proxy) return fetch(url, opts);
+if (!smsProxyAgent) smsProxyAgent = new ProxyAgent(proxy);
+return proxyFetch(url, { ...opts, dispatcher: smsProxyAgent });
+};
 async function sendSms(phone, message) {
 try {
 if (jormallConfigured()) {
 const form = new URLSearchParams({ senderid: env("JORMALL_SENDERID"), accname: env("JORMALL_ACCNAME"), accpass: env("JORMALL_ACCPASS"), numbers: `962${phone}`, msg: message, id: `${Date.now()}${randomInt(100, 1000)}` });
 // نجرّب أكثر من عنوان لجورمول، وننتقل للتالي إذا ما قدرنا نتصل خلال 6 ثواني
 const q = String.fromCharCode(63) + form.toString();
-const urls = [JORMALL_URL, "https://josmsservice.com/SMSServices/Clients/Prof/SingleSMS/SMSService.asmx/SendSMS", "http://www.josms.net/SMSServices/Clients/Prof/SingleSMS/SMSService.asmx/SendSMS"];
+const urls = [JORMALL_URL];
 for (const u of urls) {
 try {
-const r = await fetch(u + q, { method: "GET", signal: AbortSignal.timeout(6000) });
+const r = await smsFetch(u + q, { method: "GET", signal: AbortSignal.timeout(9000) });
 const text = await r.text().catch(() => "");
 if (r.ok && /MsgID/i.test(text)) { console.log("JorMall SMS sent via", new URL(u).host); return true; }
 console.error("JorMall SMS failed", new URL(u).host, r.status, text.replace(/<[^>]*>/g, " ").trim().slice(0, 200));
@@ -478,6 +487,15 @@ await db.sql`UPDATE accounts SET password_hash = ${hashPassword(pw)} WHERE id = 
 await db.sql`DELETE FROM student_sessions WHERE account_id = ${rows[0].account_id}`;
 }
 return json({ ok: true });
+}
+
+// فحص: شو عنوان الـ IP اللي بتطلع منه رسائل التحقق (للإدارة فقط)
+if (req.method === "GET" && path === "/api/admin/sms-ip") {
+try {
+const r = await smsFetch("https://api.ipify.org?format=json", { signal: AbortSignal.timeout(8000) });
+const data = await r.json();
+return json({ ip: data.ip, viaProxy: Boolean(env("SMS_PROXY_URL")), smsLive: env("SMS_LIVE") === "true" });
+} catch (error) { return fail("تعذر الفحص: " + (error?.cause?.code || error?.name || "خطأ"), 502); }
 }
 
 // حذف طالب ونتائجه نهائياً (ومعه الحساب إذا ما ضل عليه طلاب)
