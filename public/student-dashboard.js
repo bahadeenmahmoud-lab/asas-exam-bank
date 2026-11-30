@@ -125,7 +125,7 @@
     var suggestion = null;
     if (weak && weak.next && weak.avg < 75) suggestion = { s: weak, why: 'لتقوية علامتك في ' + weak.name };
     if (!suggestion) { var untouched = subjects.filter(function (s) { return s.done === 0 && s.next; })[0]; if (untouched) suggestion = { s: untouched, why: 'مغامرة جديدة: مادة لم تجرّبها بعد!' }; }
-    if (!suggestion) { var any = subjects.filter(function (s) { return s.next; })[0]; if (any) suggestion = { s: any, why: 'كمّل نماذج ' + any.name + ' واجمع نجومًا أكثر' }; }
+    if (!suggestion) { var any = subjects.filter(function (s) { return s.next; })[0]; if (any) suggestion = { s: any, why: 'أكمل نماذج ' + any.name + ' واجمع نجومًا أكثر' }; }
 
     var spark = sorted.slice(-10).map(function (r) { return { v: pct(r.score, r.total), label: (r.subject || '') + ' — ' + fmtDate(when(r)) }; });
     var recent = sorted.slice(-5).reverse();
@@ -151,7 +151,7 @@
     if (suggestion) {
       h += '<div class="sd-next"><span class="sd-rocket" aria-hidden="true">🚀</span><div class="sd-next-txt"><small>مهمّتك التالية</small><strong>' +
         esc(suggestion.s.next.title) + '</strong><span>' + esc(suggestion.why) + '</span></div>' +
-        '<button type="button" class="sd-go" data-subject="' + esc(suggestion.s.name) + '">يلّا نبدأ!</button></div>';
+        '<button type="button" class="sd-go" data-subject="' + esc(suggestion.s.name) + '">هيا نبدأ!</button></div>';
     }
 
     // المواد
@@ -176,7 +176,7 @@
       ['🔥', 'متدرّب نشيط', '5 محاولات', results.length >= 5],
       ['🧭', 'مستكشف', 'جرّب 3 مواد', tried >= 3],
       ['💯', 'العلامة الكاملة', 'علامة 100%', perfect],
-      ['👑', 'نجم المادة', 'معدّل 90% بمادة', starSubject],
+      ['👑', 'نجم المادة', 'معدّل 90% في مادة', starSubject],
       ['🏆', 'بطل الإنجاز', 'أنهِ كل نماذج مادة', completedSubject]
     ];
     h += '<div class="sd-cols"><div class="sd-card"><h4>🏅 أوسمتي</h4><div class="sd-badges">';
