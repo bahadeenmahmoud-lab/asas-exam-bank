@@ -6,7 +6,7 @@ const resultsStorageKey = `asas-exam-results-${appConfig.slug}`;
 const apiHeaders = {'content-type':'application/json','x-teacher-slug':appConfig.slug};
 if (appConfig.theme) document.body.dataset.theme = appConfig.theme;
 if (appConfig.teacherName) {
-  document.title = `بنك أسئلة ${appConfig.teacherName} | منصة أساس`;
+  document.title = `بنك أسئلة ${appConfig.teacherName} | بنك الأسئلة الأردني`;
   const banner = document.getElementById('teacherBanner');
   if (banner) {
     banner.hidden = false;
@@ -16,7 +16,7 @@ if (appConfig.teacherName) {
     banner.querySelector('[data-subject]').textContent = appConfig.subject;
     banner.querySelector('[data-grades]').textContent = appConfig.gradeCaption;
     banner.querySelector('[data-bio]').textContent = appConfig.bio;
-    const trust = document.querySelector('.hero-trust'); if (trust) trust.innerHTML = `<span>✓</span> المادة ${esc(appConfig.subject)} <b>•</b> ${esc(appConfig.gradeCaption)} <b>•</b> منصة أساس التعليمية`;
+    const trust = document.querySelector('.hero-trust'); if (trust) trust.innerHTML = `<span>✓</span> المادة ${esc(appConfig.subject)} <b>•</b> ${esc(appConfig.gradeCaption)}`;
   }
 }
 const subjectMap = {
