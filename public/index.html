@@ -44,28 +44,28 @@
     <section class="hero easy-hero" id="hero">
       <div class="hero-content">
         <h1>تدرّب على أسئلة منهاجك<br><span>واعرف علامتك فوراً</span></h1>
-        <p>أسئلة حسب المنهاج الأردني لكل صف ومادة. سجّل باسمك ورقم موبايلك، واختار المادة، وابدأ الحل.</p>
+        <p>أسئلة حسب المنهاج الأردني لكل صف ومادة. سجّل باسمك ورقم هاتفك، واختر المادة، وابدأ الحل.</p>
         <button class="primary-btn big-btn" id="startBtn">ابدأ الآن</button>
       </div>
     </section>
 
-    <section class="easy-steps" id="how" aria-label="كيف بشتغل الموقع">
-      <div class="easy-step"><span>١</span><div><b>سجّل</b><small>اسمك ورقم موبايلك وصفّك</small></div></div>
-      <div class="easy-step"><span>٢</span><div><b>اختار المادة</b><small>بتشوف بس مواد صفّك</small></div></div>
-      <div class="easy-step"><span>٣</span><div><b>حلّ وشوف علامتك</b><small>ونتائجك بتنحفظ بحسابك</small></div></div>
+    <section class="easy-steps" id="how" aria-label="كيف يعمل الموقع">
+      <div class="easy-step"><span>١</span><div><b>سجّل</b><small>اسمك ورقم هاتفك وصفّك</small></div></div>
+      <div class="easy-step"><span>٢</span><div><b>اختر المادة</b><small>تظهر لك مواد صفّك فقط</small></div></div>
+      <div class="easy-step"><span>٣</span><div><b>حلّ واعرف علامتك</b><small>وتُحفظ نتائجك في حسابك</small></div></div>
     </section>
 
     <section class="registration" id="registration">
-      <div class="section-heading"><h2>التسجيل</h2><p>أول مرة: معلوماتك وكلمة سر، وبعدين رمز تأكيد. المرات الجاية: رقم موبايلك وكلمة السر بس.</p></div>
+      <div class="section-heading"><h2>التسجيل</h2><p>في المرة الأولى: معلوماتك وكلمة سر، ثم رمز تأكيد. في المرات القادمة: رقم هاتفك وكلمة السر فقط.</p></div>
       <div class="register-card" id="registerCard">
         <div class="auth-tabs" role="tablist"><button type="button" class="auth-tab active" id="tabRegister">حساب جديد</button><button type="button" class="auth-tab" id="tabLogin">عندي حساب</button></div>
 <div class="stepper"><div class="step active" id="stepOne"><span>١</span><small>معلوماتك</small></div><i></i><div class="step" id="stepTwo"><span>٢</span><small>رمز التأكيد</small></div></div>
         <form id="registerForm" class="form-grid">
           <label class="field full"><span>اسم الطالب</span><div class="input-wrap"><input name="name" autocomplete="name" placeholder="مثال: أحمد محمد" required minlength="2" maxlength="100"></div></label>
-          <label class="field full"><span>رقم الموبايل</span><div class="input-wrap phone-wrap"><span class="country-code">+962</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="7XXXXXXXX" pattern="7[0-9]{8}" maxlength="9" required></div><small class="field-hint">اكتب الرقم بدون الصفر بالأول، مثال: 791234567</small></label>
-          <label class="field full"><span>الصف</span><div class="select-wrap"><select name="grade" id="gradeSelect" required><option value="">اختار صفك</option></select><span>⌄</span></div></label>
-          <label class="field full" id="trackField" hidden><span>المسار</span><div class="select-wrap"><select name="track" id="trackSelect"><option value="">اختار المسار</option><option>الأكاديمي</option><option>المهني</option></select><span>⌄</span></div></label>
-          <label class="field full"><span>كلمة السر</span><div class="input-wrap"><input name="password" type="password" autocomplete="new-password" placeholder="6 أحرف أو أرقام على الأقل" required minlength="6" maxlength="100"></div><small class="field-hint">بتدخل فيها المرات الجاية مع رقم موبايلك.</small></label>
+          <label class="field full"><span>رقم الهاتف</span><div class="input-wrap phone-wrap"><span class="country-code">+962</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="7XXXXXXXX" pattern="7[0-9]{8}" maxlength="9" required></div><small class="field-hint">اكتب الرقم بدون الصفر في البداية، مثال: 791234567</small></label>
+          <label class="field full"><span>الصف</span><div class="select-wrap"><select name="grade" id="gradeSelect" required><option value="">اختر صفك</option></select><span>⌄</span></div></label>
+          <label class="field full" id="trackField" hidden><span>المسار</span><div class="select-wrap"><select name="track" id="trackSelect"><option value="">اختر المسار</option><option>الأكاديمي</option><option>المهني</option></select><span>⌄</span></div></label>
+          <label class="field full"><span>كلمة السر</span><div class="input-wrap"><input name="password" type="password" autocomplete="new-password" placeholder="6 أحرف أو أرقام على الأقل" required minlength="6" maxlength="100"></div><small class="field-hint">تستخدمها للدخول في المرات القادمة مع رقم هاتفك.</small></label>
 <label class="field full"><span>تأكيد كلمة السر</span><div class="input-wrap"><input name="password2" type="password" autocomplete="new-password" required minlength="6" maxlength="100"></div></label>
 <label class="full consent-field" style="display:flex;gap:.5rem;align-items:flex-start;font-size:.95rem"><input type="checkbox" name="consent" required style="width:20px;height:20px;margin-top:3px;flex:none"><span>أوافق (وبموافقة وليّ أمري) على <a href="/terms" target="_blank">شروط الاستخدام وسياسة الخصوصية</a>، بما فيها التواصل معي لأغراض تسويقية.</span></label>
           <div class="form-error full" id="formError" role="alert" hidden></div>
@@ -73,15 +73,15 @@
           <div class="demo-note full" hidden></div>
         </form>
         <form id="loginForm" class="form-grid" hidden>
-<label class="field full"><span>رقم الموبايل</span><div class="input-wrap phone-wrap"><span class="country-code">+962</span><input name="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="7XXXXXXXX" pattern="7[0-9]{8}" maxlength="9" required></div></label>
+<label class="field full"><span>رقم الهاتف</span><div class="input-wrap phone-wrap"><span class="country-code">+962</span><input name="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="7XXXXXXXX" pattern="7[0-9]{8}" maxlength="9" required></div></label>
 <label class="field full"><span>كلمة السر</span><div class="input-wrap"><input name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="100"></div></label>
 <div class="form-error full" id="loginError" role="alert" hidden></div>
 <button class="primary-btn full big-btn" type="submit">دخول</button>
 <button type="button" class="back-link full" id="forgotBtn">نسيت كلمة السر؟</button>
 </form>
 <form id="resetForm" class="form-grid" hidden>
-<p class="full" style="margin:0">اكتب رقم موبايلك واختار كلمة سر جديدة، ورح يوصلك رمز تأكيد على نفس الرقم.</p>
-<label class="field full"><span>رقم الموبايل</span><div class="input-wrap phone-wrap"><span class="country-code">+962</span><input name="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="7XXXXXXXX" pattern="7[0-9]{8}" maxlength="9" required></div></label>
+<p class="full" style="margin:0">اكتب رقم هاتفك واختر كلمة سر جديدة، وسيصلك رمز تأكيد على الرقم نفسه.</p>
+<label class="field full"><span>رقم الهاتف</span><div class="input-wrap phone-wrap"><span class="country-code">+962</span><input name="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="7XXXXXXXX" pattern="7[0-9]{8}" maxlength="9" required></div></label>
 <label class="field full"><span>كلمة السر الجديدة</span><div class="input-wrap"><input name="password" type="password" autocomplete="new-password" placeholder="6 أحرف أو أرقام على الأقل" required minlength="6" maxlength="100"></div></label>
 <label class="field full"><span>تأكيد كلمة السر</span><div class="input-wrap"><input name="password2" type="password" autocomplete="new-password" required minlength="6" maxlength="100"></div></label>
 <div class="form-error full" id="resetError" role="alert" hidden></div>
@@ -89,26 +89,26 @@
 <button type="button" class="back-link full" id="backToLogin">رجوع للدخول</button>
 </form>
 <form id="verifyForm" class="verify-form" hidden>
-          <h3>اكتب الرمز</h3><p>أرسلنالك رمز من ٦ أرقام على الرقم<br><b id="phonePreview">+962 7XXXXXXXX</b></p>
+          <h3>اكتب الرمز</h3><p>أرسلنا لك رمزاً من ٦ أرقام إلى الرقم<br><b id="phonePreview">+962 7XXXXXXXX</b></p>
           <label class="field"><span>رمز التأكيد</span><input class="otp-input" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></label>
           <div class="form-error" id="verifyError" role="alert" hidden></div>
           <button class="primary-btn full big-btn" type="submit">تأكيد ودخول</button>
-          <button type="button" class="back-link" id="backBtn">الرقم غلط؟ عدّله</button>
+          <button type="button" class="back-link" id="backBtn">الرقم خطأ؟ عدّله</button>
           <div class="demo-note" id="demoOtpNote" hidden></div>
         </form>
       </div>
     </section>
 
     <section class="registration" id="studentPicker" hidden>
-<div class="section-heading"><h2>مين رح يدرس الآن؟</h2><p>اختار الطالب، أو ضيف أخ أو أخت على نفس الرقم.</p></div>
+<div class="section-heading"><h2>من سيدرس الآن؟</h2><p>اختر الطالب، أو أضف أخاً أو أختاً على الرقم نفسه.</p></div>
 <div class="register-card">
 <div class="picker-list" id="pickerList"></div>
 <div class="form-error" id="pickerError" role="alert" hidden></div>
 <button type="button" class="outline-btn" id="addStudentBtn" style="width:100%;margin-top:14px">➕ إضافة أخ / أخت</button>
 <form id="addStudentForm" class="form-grid" hidden style="margin-top:16px">
 <label class="field full"><span>اسم الأخ / الأخت</span><div class="input-wrap"><input name="name" placeholder="مثال: سارة محمد" required minlength="2" maxlength="100"></div></label>
-<label class="field full"><span>الصف</span><div class="select-wrap"><select name="grade" id="addGradeSelect" required><option value="">اختار الصف</option></select><span>⌄</span></div></label>
-<label class="field full" id="addTrackField" hidden><span>المسار</span><div class="select-wrap"><select name="track" id="addTrackSelect"><option value="">اختار المسار</option><option>الأكاديمي</option><option>المهني</option></select><span>⌄</span></div></label>
+<label class="field full"><span>الصف</span><div class="select-wrap"><select name="grade" id="addGradeSelect" required><option value="">اختر الصف</option></select><span>⌄</span></div></label>
+<label class="field full" id="addTrackField" hidden><span>المسار</span><div class="select-wrap"><select name="track" id="addTrackSelect"><option value="">اختر المسار</option><option>الأكاديمي</option><option>المهني</option></select><span>⌄</span></div></label>
 <div class="form-error full" id="addError" role="alert" hidden></div>
 <button class="primary-btn full big-btn" type="submit">إضافة الطالب</button>
 </form>
@@ -117,9 +117,9 @@
 </section>
 
 <section class="dashboard" id="dashboard" hidden>
-      <div class="dashboard-heading"><div><h2>موادك</h2><p id="welcomeText">اختار مادة وابدأ التدريب.</p></div><div class="dash-actions"><button class="outline-btn" type="button" id="switchStudentBtn">تبديل الطالب</button><button class="outline-btn" type="button" id="addSiblingBtn">➕ أخ / أخت</button><button class="outline-btn" id="logoutBtn">تسجيل الخروج</button></div></div>
+      <div class="dashboard-heading"><div><h2>موادك</h2><p id="welcomeText">اختر مادة وابدأ التدريب.</p></div><div class="dash-actions"><button class="outline-btn" type="button" id="switchStudentBtn">تبديل الطالب</button><button class="outline-btn" type="button" id="addSiblingBtn">➕ أخ / أخت</button><button class="outline-btn" id="logoutBtn">تسجيل الخروج</button></div></div>
       <section class="student-results" id="studentResults" hidden><strong>آخر نتيجة</strong><span id="studentResultsText"></span></section>
-      <div class="subject-chips" id="subjectChips" role="group" aria-label="اختار المادة"></div>
+      <div class="subject-chips" id="subjectChips" role="group" aria-label="اختر المادة"></div>
       <div class="dashboard-filters" hidden><select id="subjectSelect" aria-label="المادة"><option value="">كل المواد</option></select><select id="typeSelect" aria-label="نوع التدريب"><option value="all">كل الامتحانات</option></select></div>
       <div class="exam-grid" id="examGrid"></div>
     </section>
