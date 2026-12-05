@@ -80,6 +80,13 @@ const intEnv = (name, fallback) => {
   const value = Number.parseInt(env(name), 10);
   return Number.isInteger(value) && value > 0 ? value : fallback;
 };
+// الحد الأعلى لمحاولات الطالب في الامتحان الواحد (للجميع)
+const MAX_EXAM_ATTEMPTS = 2;
+async function examAttemptsUsed(studentId, examId) {
+  return Number((await db.sql`SELECT COUNT(*)::int AS n FROM exam_attempts WHERE student_id = ${studentId} AND exam_id = ${examId}`)[0]?.n || 0);
+}
+const attemptsExhausted = () => fail(`استنفدت محاولتيك في هذا الامتحان. لكل امتحان ${MAX_EXAM_ATTEMPTS} محاولتان فقط.`, 403);
+
 // Counts one attempt in a bucket and reports whether the bucket is over its limit.
 // Buckets are hashed so raw IPs and phone numbers are never stored here.
 async function overLimit(bucket, max, windowSeconds) {
@@ -373,7 +380,10 @@ if (await overLimit(`catalog-ip:${clientIp(req)}`, intEnv("CATALOG_MAX_PER_IP_10
       const results = await db.sql`SELECT a.id, a.exam_id, sub.name AS subject, e.title AS exam, a.score, a.total, a.completed_at
         FROM exam_attempts a JOIN exams e ON e.id = a.exam_id JOIN subjects sub ON sub.id = e.subject_id
         WHERE a.student_id = ${student.id} AND e.teacher_slug = ${teacherSlug} ORDER BY a.completed_at DESC LIMIT 100`;
-      return json({ results });
+      const counts = await db.sql`SELECT a.exam_id, COUNT(*)::int AS n FROM exam_attempts a JOIN exams e ON e.id = a.exam_id
+        WHERE a.student_id = ${student.id} AND e.teacher_slug = ${teacherSlug} GROUP BY a.exam_id`;
+      const attemptCounts = Object.fromEntries(counts.map((c) => [String(c.exam_id), Number(c.n)]));
+      return json({ results, attemptCounts, maxAttempts: MAX_EXAM_ATTEMPTS });
     }
 
     // مراجعة محاولة واحدة: كل سؤال مع إجابة الطالب والإجابة الصحيحة
@@ -422,6 +432,7 @@ const mistakes = await db.sql`WITH latest AS (
       if (await overLimit(`exam-fetch:${student.id}`, intEnv("EXAM_FETCH_MAX_PER_STUDENT_HOUR", 60), 3600)) return tooMany("فتحت امتحانات كثيرة خلال وقت قصير. انتظر قليلاً ثم عد.");
 const exams = await db.sql`SELECT id, grade FROM exams WHERE id = ${examId} AND teacher_slug = ${teacherSlug} AND status = 'published'`;
       if (!exams[0] || Number(exams[0].grade) !== Number(student.grade)) return fail("الامتحان غير متاح لهذا الصف.", 404);
+      if (await examAttemptsUsed(student.id, examId) >= MAX_EXAM_ATTEMPTS) return attemptsExhausted();
       const questions = await db.sql`SELECT id, position, prompt, options FROM questions WHERE exam_id = ${examId} ORDER BY position`;
       return json({ examId, questions });
     }
@@ -441,8 +452,12 @@ if (await overLimit(`attempt:${student.id}`, intEnv("ATTEMPT_MAX_PER_STUDENT_HOU
       const scored = questions.map((q) => ({ id: Number(q.id), choice: byId.get(Number(q.id)), correct: Number(q.correct_index) }));
       if (scored.some((a) => !Number.isInteger(a.choice) || a.choice < 0 || a.choice > 3)) return fail("إجابة غير صالحة.");
       const score = scored.filter((a) => a.choice === a.correct).length;
+      // الإدخال مشروط بعدد المحاولات السابقة حتى لا تتجاوز الحد
       const attempt = await db.sql`INSERT INTO exam_attempts (student_id, exam_id, score, total)
-        VALUES (${student.id}, ${examId}, ${score}, ${scored.length}) RETURNING id, score, total, completed_at`;
+        SELECT ${student.id}, ${examId}, ${score}, ${scored.length}
+        WHERE (SELECT COUNT(*) FROM exam_attempts WHERE student_id = ${student.id} AND exam_id = ${examId}) < ${MAX_EXAM_ATTEMPTS}
+        RETURNING id, score, total, completed_at`;
+      if (!attempt.length) return attemptsExhausted();
       for (const a of scored) await db.sql`INSERT INTO attempt_answers (attempt_id, question_id, selected_index, is_correct)
         VALUES (${attempt[0].id}, ${a.id}, ${a.choice}, ${a.choice === a.correct})`;
       return json({ ok: true, result: attempt[0] });
